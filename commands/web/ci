@@ -10,6 +10,7 @@ set -uo pipefail
 # ANSI Color Codes
 GREEN='\033[0;32m'
 RED='\033[0;31m'
+YELLOW='\033[0;33m'
 BLACK_ON_GREEN='\033[0;30;42m'
 BLACK_ON_RED='\033[0;30;41m'
 NC='\033[0m' # No Color
@@ -35,6 +36,7 @@ STATUS_RECTOR="SKIP"
 STATUS_PHPSTAN="SKIP"
 STATUS_COMPOSER_VALIDATE="SKIP"
 STATUS_OUTDATED_DEPS="SKIP"
+STATUS_CACHE_DIR="SKIP"
 
 # 1) PHPUnit (delegate to the dedicated ddev command to avoid duplication)
 echo "*** PHPUnit ***"
@@ -53,6 +55,24 @@ else
   echo -e "${RED}❌  PHPUnit tests failed.${NC}"
   STATUS_PHPUNIT="FAILED"
   EXIT_CODE=1
+fi
+
+# 1b) Cache directory (notice only, never fails the suite)
+echo "*** Cache directory ***"
+/mnt/ddev_config/commands/web/check-cache-dir
+CACHE_DIR_EXIT=$?
+if [ $CACHE_DIR_EXIT -eq 0 ]; then
+  echo -e "${GREEN}✔  Cache directory OK${NC}"
+  STATUS_CACHE_DIR="OK"
+elif [ $CACHE_DIR_EXIT -eq 124 ]; then
+  echo -e "${YELLOW}⚠  Cache directory missing (notice only, see above)${NC}"
+  STATUS_CACHE_DIR="NOTICE"
+elif [ $CACHE_DIR_EXIT -eq 125 ]; then
+  echo -e "⚪  Cache directory check disabled, skipping."
+  STATUS_CACHE_DIR="SKIP"
+else
+  echo -e "⚪  Cache directory check not available, skipping."
+  STATUS_CACHE_DIR="SKIP"
 fi
 
 # 2) Linting
@@ -163,6 +183,8 @@ print_status() {
         echo -e "${name}: $(printf '%*s' $((22 - ${#name})) '') ${GREEN}✔ OK${NC}"
     elif [ "$status" == "FAILED" ]; then
         echo -e "${name}: $(printf '%*s' $((22 - ${#name})) '') ${RED}❌ FAILED${NC}"
+    elif [ "$status" == "NOTICE" ]; then
+        echo -e "${name}: $(printf '%*s' $((22 - ${#name})) '') ${YELLOW}⚠ NOTICE${NC}"
     else
         echo -e "${name}: $(printf '%*s' $((22 - ${#name})) '') ⚪ SKIP"
     fi
@@ -175,6 +197,7 @@ print_status "Rector" "$STATUS_RECTOR"
 print_status "PHPStan" "$STATUS_PHPSTAN"
 print_status "Composer validate" "$STATUS_COMPOSER_VALIDATE"
 print_status "Outdated dependencies" "$STATUS_OUTDATED_DEPS"
+print_status "Cache directory" "$STATUS_CACHE_DIR"
 echo "========================================="
 
 if [ $EXIT_CODE -eq 0 ]; then

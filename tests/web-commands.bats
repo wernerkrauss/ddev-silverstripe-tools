@@ -279,6 +279,29 @@ assert_output_not_contains() {
   assert_output_contains "JACK ARGS: breakpoint"
 }
 
+# --- check-cache-dir ---------------------------------------------------------
+
+@test "check-cache-dir: silverstripe-cache/ exists -> exit 0" {
+  mkdir -p "$TESTDIR/project/silverstripe-cache"
+  run_cmd check-cache-dir
+  assert_status 0
+  assert_output_contains "silverstripe-cache/ exists in the project root."
+}
+
+@test "check-cache-dir: directory missing -> exit 124 with /tmp fallback notice" {
+  run_cmd check-cache-dir
+  assert_status 124
+  assert_output_contains "silverstripe-cache/ is missing in the project root."
+  assert_output_contains "/tmp"
+}
+
+@test "check-cache-dir: disabled via DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false -> exit 125" {
+  export DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false
+  run_cmd check-cache-dir
+  assert_status 125
+  assert_output_contains "disabled via DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false"
+}
+
 # --- ss-version -------------------------------------------------------------
 
 @test "ss-version: prints the major version of silverstripe/framework (SS6)" {

@@ -19,9 +19,12 @@
   detected via `composer show silverstripe/framework` + `jq`); installed to `.ddev/lib/`.
 - `commands/web/`: Bash scripts installed as DDEV web commands:
   - `build`: Runs Silverstripe `sake` (`db:build --flush` for SS6, `dev/build flush` otherwise; version via `lib/silverstripe.sh`).
+  - `check-cache-dir`: Verifies `silverstripe-cache/` exists in the project root (exit `0` = exists, `124` = missing,
+    `125` = disabled via `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false`); `ddev ci` reports it as NOTICE, never FAILED.
   - `check-outdated-dependencies`: Checks for outdated dependencies via `rector/swiss-knife` (with fallback to `rector/jack breakpoint`).
-  - `ci`: Runs full CI check suite (PHPUnit, Lint, Rector dry-run, PHPStan, Outdated dependencies) with summary table.
-    Arguments are forwarded to `phpunit`; `--flush` is passed through and sets `SS_PHPUNIT_FLUSH=1`.
+  - `ci`: Runs full CI check suite (PHPUnit, cache directory, Lint, Rector dry-run, PHPStan, Outdated dependencies)
+    with summary table. The cache directory check is a NOTICE and never fails the suite. Arguments are forwarded to
+    `phpunit`; `--flush` is passed through (SS6+: `SS_PHPUNIT_FLUSH=1`, older: `flush=1` parameter).
   - `composer-validate`: Validates the project's `composer.json` via `composer validate --no-check-publish`; skips
     with exit code `125` when no `composer.json` exists.
   - `fix`: Formats PHP code with `phpcbf` and frontend code with Prettier.
@@ -53,6 +56,8 @@
 - `DDEV_SILVERSTRIPE_AUTO_START`: Enables the `post-start` hook (`composer install`, `ddev build`).
 - `DDEV_SILVERSTRIPE_AUTO_FRONTEND`: Triggers `yarn build` in the `post-start` hook if enabled.
 - `DDEV_SILVERSTRIPE_THEME_PATH`: Specifies the theme directory path for Prettier formatting and frontend build commands.
+- `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR`: Set to `false` to disable the `silverstripe-cache/` check
+  (`ddev check-cache-dir` exits `125`, `ddev ci` reports SKIP).
 
 ---
 

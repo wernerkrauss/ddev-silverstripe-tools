@@ -92,7 +92,8 @@ otherwise, additional arguments are passed to the underlying tool.
 | `ddev yaml-lint [yamllint-args]` | Lints `_config` and `lang` YAML files in the project and its modules. Duplicate keys are errors. |
 | `ddev fix` | Fixes PHP formatting with `vendor/bin/phpcbf` and formats the configured theme with Prettier. This changes files. |
 | `ddev prettier [check\|write]` | Checks or formats `src/**/*.{js,css,scss}` below `DDEV_SILVERSTRIPE_THEME_PATH` using the theme’s Yarn/Prettier installation. The default is `check`. |
-| `ddev ci [--flush] [phpunit-args]` | Runs the standard project checks in sequence: PHPUnit, PHP/frontend linting, YAML linting, PHPStan, Rector (dry-run), composer validate, and check-outdated-dependencies. Arguments are forwarded to `ddev phpunit`; `--flush` is passed through and flushes the Silverstripe cache before the tests (`SS_PHPUNIT_FLUSH=1`). |
+| `ddev check-cache-dir` | Checks that `silverstripe-cache/` exists in the project root. When the directory is missing, Silverstripe writes its cache to the system temp directory (`/tmp`) instead. Exit codes: `0` = directory exists, `124` = missing (notice only), `125` = check disabled via `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false`. |
+| `ddev ci [--flush] [phpunit-args]` | Runs the standard project checks in sequence: PHPUnit, cache directory (notice only, never fails), PHP/frontend linting, YAML linting, PHPStan, Rector (dry-run), composer validate, and check-outdated-dependencies. Arguments are forwarded to `ddev phpunit`; `--flush` is passed through and flushes the Silverstripe cache before the tests (`SS_PHPUNIT_FLUSH=1`). |
 | `ddev composer-validate [args]` | Validates the project’s `composer.json` via `composer validate --no-check-publish`. Additional arguments (e.g. `--strict`) are passed through. |
 
 ### Deployment and packaging
@@ -104,6 +105,14 @@ otherwise, additional arguments are passed to the underlying tool.
 ### Special configuration and behaviour
 
 - `DDEV_SILVERSTRIPE_THEME_PATH` is required by `ddev prettier` and enables the optional frontend check in `ddev lint`.
+- `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false` disables the `silverstripe-cache/` check in `ddev check-cache-dir` and
+  `ddev ci` (reported as SKIP). Set it in the project's DDEV config:
+
+  ```yaml
+  web_environment:
+    - DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false
+  ```
+
 - `ddev fix` always invokes Prettier, so it requires `DDEV_SILVERSTRIPE_THEME_PATH` even when only PHP formatting is needed.
 - Commands fail early with a clear error and installation hint when their required project-local binary is missing (exit code 127). The exception is `ddev sspak`,
   which installs its global binary automatically.

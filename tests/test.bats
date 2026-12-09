@@ -41,6 +41,7 @@ setup() {
 health_checks() {
   # Verify command files and config exist
   assert_file_exist .ddev/commands/web/build
+  assert_file_exist .ddev/commands/web/check-cache-dir
   assert_file_exist .ddev/commands/web/check-outdated-dependencies
   assert_file_exist .ddev/commands/web/ci
   assert_file_exist .ddev/commands/web/composer-validate

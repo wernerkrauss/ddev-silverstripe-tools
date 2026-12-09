@@ -93,7 +93,7 @@ setup_ci() {
   cp "$SCRIPT_PHPUNIT" "$TESTDIR/ddev-commands/web/phpunit"
   cp "$DIR/lib/silverstripe.sh" "$TESTDIR/lib/silverstripe.sh"
   local c
-  for c in lint yaml-lint rector stan check-outdated-dependencies composer-validate; do
+  for c in lint yaml-lint rector stan check-outdated-dependencies composer-validate check-cache-dir; do
     printf '#!/usr/bin/env bash\nexit 127\n' > "$TESTDIR/ddev-commands/web/$c"
     chmod +x "$TESTDIR/ddev-commands/web/$c"
   done
@@ -347,6 +347,38 @@ assert_summary_status() {
   assert_status 0
   assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH="
   assert_output_not_contains "SS_PHPUNIT_FLUSH=1"
+}
+
+@test "ci: cache dir missing (check-cache-dir exit 124) is a NOTICE and ci still passes" {
+  setup_ci
+  printf '#!/usr/bin/env bash\nexit 124\n' > "$TESTDIR/ddev-commands/web/check-cache-dir"
+  chmod +x "$TESTDIR/ddev-commands/web/check-cache-dir"
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ci"
+  assert_status 0
+  assert_output_contains "notice only"
+  assert_summary_status "Cache directory" "NOTICE"
+  assert_output_contains "ALL CHECKS PASSED"
+}
+
+@test "ci: existing cache dir shows Cache directory OK" {
+  setup_ci
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$TESTDIR/ddev-commands/web/check-cache-dir"
+  chmod +x "$TESTDIR/ddev-commands/web/check-cache-dir"
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ci"
+  assert_status 0
+  assert_summary_status "Cache directory" "OK"
+}
+
+@test "ci: disabled cache dir check (exit 125) is reported as SKIP" {
+  setup_ci
+  printf '#!/usr/bin/env bash\nexit 125\n' > "$TESTDIR/ddev-commands/web/check-cache-dir"
+  chmod +x "$TESTDIR/ddev-commands/web/check-cache-dir"
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ci"
+  assert_status 0
+  assert_summary_status "Cache directory" "SKIP"
 }
 
 @test "ci: phpunit test failure (exit 1) is reported as FAILED and fails ci" {
