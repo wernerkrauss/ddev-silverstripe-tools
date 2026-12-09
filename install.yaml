@@ -15,8 +15,10 @@ project_files:
   - commands/web/phpunit
   - commands/web/prettier
   - commands/web/rector
+  - commands/web/ss-version
   - commands/web/sspak
   - commands/web/stan
   - commands/web/tinker
+  - lib/silverstripe.sh
   - config.netwerkstatt-tools.yaml
   - .yamllint-silverstripe.yaml

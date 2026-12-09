@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ddev phpunit --flush` flag: flushes the Silverstripe cache before the tests run. On Silverstripe 6+ it sets the
+  `SS_PHPUNIT_FLUSH=1` environment variable ([SS6 docs](https://docs.silverstripe.org/en/6/developer_guides/testing/#caching));
+  on older versions it appends the `flush=1` CLI parameter
+  ([SS5 docs](https://docs.silverstripe.org/en/5/developer_guides/testing/#caching)). The flag is consumed by the
+  wrapper and not passed to the PHPUnit binary as-is. `ddev ci --flush` forwards it to the PHPUnit step.
+- `ddev ss-version` command printing the major version of the installed `silverstripe/framework` (exit code `127`
+  when undetectable). The detection logic lives in the shared, sourced helper `lib/silverstripe.sh`
+  (`ss_framework_version` / `ss_major_version`), which `build` and `phpunit` now use as well.
+
 ## [0.2.4] - 2026-12-02
 
 ### Added

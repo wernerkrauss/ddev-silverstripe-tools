@@ -279,6 +279,29 @@ assert_output_not_contains() {
   assert_output_contains "JACK ARGS: breakpoint"
 }
 
+# --- ss-version -------------------------------------------------------------
+
+@test "ss-version: prints the major version of silverstripe/framework (SS6)" {
+  export JQ_RESULT="6.1.0"
+  run_cmd ss-version
+  assert_status 0
+  assert_output_contains "6"
+}
+
+@test "ss-version: prints the major version of silverstripe/framework (SS5)" {
+  export JQ_RESULT="5.3.0"
+  run_cmd ss-version
+  assert_status 0
+  assert_output_contains "5"
+}
+
+@test "ss-version: undetectable version exits 127 with install hint" {
+  export JQ_RESULT=""
+  run_cmd_127 ss-version
+  assert_output_contains "could not detect the silverstripe/framework version"
+  assert_output_contains "composer require silverstripe/framework"
+}
+
 # --- build ------------------------------------------------------------------
 
 @test "build: Silverstripe 6 runs sake db:build --flush" {

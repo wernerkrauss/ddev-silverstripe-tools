@@ -51,9 +51,11 @@ health_checks() {
   assert_file_exist .ddev/commands/web/phpunit
   assert_file_exist .ddev/commands/web/prettier
   assert_file_exist .ddev/commands/web/rector
+  assert_file_exist .ddev/commands/web/ss-version
   assert_file_exist .ddev/commands/web/sspak
   assert_file_exist .ddev/commands/web/stan
   assert_file_exist .ddev/commands/web/tinker
+  assert_file_exist .ddev/lib/silverstripe.sh
   assert_file_exist .ddev/config.netwerkstatt-tools.yaml
   assert_file_exist .ddev/.yamllint-silverstripe.yaml
 }

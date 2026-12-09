@@ -70,14 +70,15 @@ otherwise, additional arguments are passed to the underlying tool.
 
 | Command | Description |
 | --- | --- |
-| `ddev build` | Builds the Silverstripe database and flushes the configuration. Silverstripe 6 uses `sake db:build --flush`; older versions use `dev/build flush`. The command prefers the project-local `vendor/bin/sake` and falls back to a globally available `sake`. |
+| `ddev build` | Builds the Silverstripe database and flushes the configuration. Silverstripe 6 uses `sake db:build --flush`; older versions use `dev/build flush`. The command prefers the project-local `vendor/bin/sake` and falls back to a globally available `sake`. The Silverstripe version is detected via the shared helper in `lib/silverstripe.sh` (see `ddev ss-version`). |
+| `ddev ss-version` | Prints the major version of the installed `silverstripe/framework` (e.g. `6`), detected via `composer show`. Exits with code `127` when the version cannot be determined. |
 | `ddev tinker` | Opens the interactive Silverstripe shell provided by `pstaender/sshell`. The package must be installed in the project as `vendor/bin/ssshell`. |
 
 ### Tests and static analysis
 
 | Command | Description |
 | --- | --- |
-| `ddev phpunit [args]` | Runs the project’s `vendor/bin/phpunit` with an unlimited PHP memory limit and the default DDEV/Silverstripe test database credentials (`root`/`root`). Without arguments, it scans for `phpunit.xml`/`phpunit.xml.dist` (project root first, then subdirectories) and passes the first match via `--configuration`. If no configuration file is found, it prints a notice and exits with code `125` (shown as SKIP by `ddev ci`). |
+| `ddev phpunit [--flush] [args]` | Runs the project’s `vendor/bin/phpunit` with an unlimited PHP memory limit and the default DDEV/Silverstripe test database credentials (`root`/`root`). Without arguments, it scans for `phpunit.xml`/`phpunit.xml.dist` (project root first, then subdirectories) and passes the first match via `--configuration`. If no configuration file is found, it prints a notice and exits with code `125` (shown as SKIP by `ddev ci`). With `--flush`, it flushes the Silverstripe cache before the tests run: on Silverstripe 6+ it sets `SS_PHPUNIT_FLUSH=1` ([docs](https://docs.silverstripe.org/en/6/developer_guides/testing/#caching)); on older versions it appends the `flush=1` CLI parameter (`'' flush=1`, [docs](https://docs.silverstripe.org/en/5/developer_guides/testing/#caching)). The flag is consumed by the wrapper and not passed to PHPUnit as-is. |
 | `ddev stan [args]` | Runs the project’s `vendor/bin/phpstan`. |
 | `ddev rector [args]` | Runs the project’s `vendor/bin/rector`. Use `ddev rector --dry-run` to inspect proposed changes. |
 | `ddev jack [args]` | Runs `vendor/bin/jack` (Deprecated: Use `ddev check-outdated-dependencies` instead) or falls back to `vendor/bin/swiss-knife`. |
@@ -91,7 +92,7 @@ otherwise, additional arguments are passed to the underlying tool.
 | `ddev yaml-lint [yamllint-args]` | Lints `_config` and `lang` YAML files in the project and its modules. Duplicate keys are errors. |
 | `ddev fix` | Fixes PHP formatting with `vendor/bin/phpcbf` and formats the configured theme with Prettier. This changes files. |
 | `ddev prettier [check\|write]` | Checks or formats `src/**/*.{js,css,scss}` below `DDEV_SILVERSTRIPE_THEME_PATH` using the theme’s Yarn/Prettier installation. The default is `check`. |
-| `ddev ci` | Runs the standard project checks in sequence: PHPUnit, PHP/frontend linting, YAML linting, PHPStan, Rector (dry-run), composer validate, and check-outdated-dependencies. |
+| `ddev ci [--flush] [phpunit-args]` | Runs the standard project checks in sequence: PHPUnit, PHP/frontend linting, YAML linting, PHPStan, Rector (dry-run), composer validate, and check-outdated-dependencies. Arguments are forwarded to `ddev phpunit`; `--flush` is passed through and flushes the Silverstripe cache before the tests (`SS_PHPUNIT_FLUSH=1`). |
 | `ddev composer-validate [args]` | Validates the project’s `composer.json` via `composer validate --no-check-publish`. Additional arguments (e.g. `--strict`) are passed through. |
 
 ### Deployment and packaging

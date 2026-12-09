@@ -15,10 +15,13 @@
 
 ## Directory Structure
 
+- `lib/silverstripe.sh`: Shared helper sourced by the command scripts (`ss_framework_version` / `ss_major_version`,
+  detected via `composer show silverstripe/framework` + `jq`); installed to `.ddev/lib/`.
 - `commands/web/`: Bash scripts installed as DDEV web commands:
-  - `build`: Runs Silverstripe `sake` (`db:build --flush` or `dev/build flush`).
+  - `build`: Runs Silverstripe `sake` (`db:build --flush` for SS6, `dev/build flush` otherwise; version via `lib/silverstripe.sh`).
   - `check-outdated-dependencies`: Checks for outdated dependencies via `rector/swiss-knife` (with fallback to `rector/jack breakpoint`).
   - `ci`: Runs full CI check suite (PHPUnit, Lint, Rector dry-run, PHPStan, Outdated dependencies) with summary table.
+    Arguments are forwarded to `phpunit`; `--flush` is passed through and sets `SS_PHPUNIT_FLUSH=1`.
   - `composer-validate`: Validates the project's `composer.json` via `composer validate --no-check-publish`; skips
     with exit code `125` when no `composer.json` exists.
   - `fix`: Formats PHP code with `phpcbf` and frontend code with Prettier.
@@ -26,7 +29,11 @@
   - `lint`: Lints PHP code using `phpcs` and frontend code via Prettier if theme path is configured.
   - `phpunit`: Runs `vendor/bin/phpunit` with Silverstripe DB credentials and unlimited memory. Without arguments it
     scans for `phpunit.xml`/`phpunit.xml.dist` (root first, then subdirectories) and passes the first match via
-    `--configuration`; if none is found it prints a notice and exits with code `125` (skipped).
+    `--configuration`; if none is found it prints a notice and exits with code `125` (skipped). The wrapper's own
+    `--flush` flag flushes the Silverstripe cache before tests and is stripped before invoking PHPUnit: on SS6+ it
+    sets `SS_PHPUNIT_FLUSH=1`, on older versions it appends the `flush=1` CLI parameter (version via
+    `lib/silverstripe.sh`).
+  - `ss-version`: Prints the major version of the installed `silverstripe/framework` (exit `127` when undetectable).
   - `prettier`: Runs Prettier check/write within the configured theme path.
   - `rector`: Runs `vendor/bin/rector`.
   - `sspak`: Runs or auto-installs Silverstripe's `sspak` utility.

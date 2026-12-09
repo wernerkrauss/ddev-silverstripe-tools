@@ -24,7 +24,21 @@ setup() {
 if [[ "${1:-}" == "-d" ]]; then shift 2; fi
 exec "$@"
 EOF
-  chmod +x "$TESTDIR/bin/php"
+
+  # Stub composer: answers "show silverstripe/framework" from $SS_FRAMEWORK_JSON
+  cat > "$TESTDIR/bin/composer" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *"show silverstripe/framework"* ]]; then printf '%s' "${SS_FRAMEWORK_JSON:-}"; fi
+EOF
+
+  # Stub jq: drains stdin (avoids SIGPIPE in the composer | jq pipeline), prints $JQ_RESULT
+  cat > "$TESTDIR/bin/jq" <<'EOF'
+#!/usr/bin/env bash
+cat > /dev/null
+printf '%s\n' "${JQ_RESULT:-}"
+EOF
+
+  chmod +x "$TESTDIR/bin/php" "$TESTDIR/bin/composer" "$TESTDIR/bin/jq"
   export PATH="$TESTDIR/bin:$PATH"
 
   # Stub project with a fake vendor/bin/phpunit that echoes its arguments
@@ -33,6 +47,7 @@ EOF
 #!/usr/bin/env bash
 echo "PHPUNIT_ARGS: $*"
 echo "CREDS: SS_DATABASE_USERNAME=${SS_DATABASE_USERNAME:-} SS_DATABASE_PASSWORD=${SS_DATABASE_PASSWORD:-}"
+echo "FLUSH: SS_PHPUNIT_FLUSH=${SS_PHPUNIT_FLUSH:-}"
 EOF
   chmod +x "$TESTDIR/project/vendor/bin/phpunit"
 }
@@ -74,8 +89,9 @@ assert_output_not_contains() {
 
 # Builds a stub .ddev/commands/web tree and a copy of the ci script pointing to it
 setup_ci() {
-  mkdir -p "$TESTDIR/ddev-commands/web"
+  mkdir -p "$TESTDIR/ddev-commands/web" "$TESTDIR/lib"
   cp "$SCRIPT_PHPUNIT" "$TESTDIR/ddev-commands/web/phpunit"
+  cp "$DIR/lib/silverstripe.sh" "$TESTDIR/lib/silverstripe.sh"
   local c
   for c in lint yaml-lint rector stan check-outdated-dependencies composer-validate; do
     printf '#!/usr/bin/env bash\nexit 127\n' > "$TESTDIR/ddev-commands/web/$c"
@@ -200,6 +216,75 @@ assert_summary_status() {
   assert_output_contains "CREDS: SS_DATABASE_USERNAME=root SS_DATABASE_PASSWORD=root"
 }
 
+@test "--flush alone: sets SS_PHPUNIT_FLUSH=1, triggers config scan, is not passed to phpunit" {
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT" --flush
+  assert_status 0
+  assert_output_contains "Flushing Silverstripe cache before tests (SS_PHPUNIT_FLUSH=1)"
+  assert_output_contains "PHPUNIT_ARGS: --configuration phpunit.xml"
+  assert_output_not_contains "PHPUNIT_ARGS: --flush"
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+}
+
+@test "--flush combined with a test path: flush stripped, path passed through" {
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT" --flush tests/FooTest.php
+  assert_status 0
+  assert_output_contains "PHPUNIT_ARGS: tests/FooTest.php"
+  assert_output_not_contains "PHPUNIT_ARGS: --flush"
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+}
+
+@test "--flush without config file: notice on stderr and exit 125" {
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT" --flush
+  assert_status 125
+  assert_output_contains "Notice: no phpunit.xml or phpunit.xml.dist found, skipping PHPUnit."
+  assert_output_not_contains "PHPUNIT_ARGS"
+}
+
+@test "without --flush: SS_PHPUNIT_FLUSH is not set" {
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT"
+  assert_status 0
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH="
+  assert_output_not_contains "SS_PHPUNIT_FLUSH=1"
+}
+
+@test "--flush on Silverstripe 6: SS_PHPUNIT_FLUSH=1, no flush=1 argument" {
+  export JQ_RESULT="6.1.0"
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT" --flush
+  assert_status 0
+  assert_output_contains "SS_PHPUNIT_FLUSH=1"
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+  assert_output_not_contains "flush=1"
+}
+
+@test "--flush on Silverstripe 5: appends flush=1 CLI parameter instead of the env var" {
+  export JQ_RESULT="5.3.0"
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT" --flush
+  assert_status 0
+  assert_output_contains "flush=1 CLI parameter"
+  assert_output_contains "PHPUNIT_ARGS: --configuration phpunit.xml  flush=1"
+  assert_output_not_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+}
+
+@test "--flush with undetectable version: falls back to SS_PHPUNIT_FLUSH=1" {
+  export JQ_RESULT=""
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$SCRIPT_PHPUNIT" --flush
+  assert_status 0
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+  assert_output_not_contains "flush=1"
+}
+
 @test "missing vendor/bin/phpunit exits 127 with install hint" {
   rm "$TESTDIR/project/vendor/bin/phpunit"
   cd "$TESTDIR/project"
@@ -226,6 +311,42 @@ assert_summary_status() {
   assert_status 0
   assert_output_contains "PHPUNIT_ARGS: --configuration phpunit.xml"
   assert_summary_status "PHPUnit" "OK"
+}
+
+@test "ci: --flush is forwarded to phpunit and sets SS_PHPUNIT_FLUSH=1" {
+  setup_ci
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ci" --flush
+  assert_status 0
+  assert_output_contains "Flushing Silverstripe cache before tests (SS_PHPUNIT_FLUSH=1)"
+  assert_output_contains "PHPUNIT_ARGS: --configuration phpunit.xml"
+  assert_output_not_contains "PHPUNIT_ARGS: --flush"
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+  assert_summary_status "PHPUnit" "OK"
+}
+
+@test "ci: --flush on Silverstripe 5 forwards flush=1 to phpunit" {
+  setup_ci
+  export JQ_RESULT="5.3.0"
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ci" --flush
+  assert_status 0
+  assert_output_contains "flush=1 CLI parameter"
+  assert_output_contains "flush=1"
+  assert_output_not_contains "FLUSH: SS_PHPUNIT_FLUSH=1"
+  assert_summary_status "PHPUnit" "OK"
+}
+
+@test "ci: without --flush, SS_PHPUNIT_FLUSH is not set" {
+  setup_ci
+  touch "$TESTDIR/project/phpunit.xml"
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ci"
+  assert_status 0
+  assert_output_contains "FLUSH: SS_PHPUNIT_FLUSH="
+  assert_output_not_contains "SS_PHPUNIT_FLUSH=1"
 }
 
 @test "ci: phpunit test failure (exit 1) is reported as FAILED and fails ci" {
