@@ -149,6 +149,14 @@ imports the new `.sspak`. To have backups available without a manual run, add a 
 - `ddev phpunit` without arguments exits with code 125 (skipped, after printing a notice) when no `phpunit.xml`/`phpunit.xml.dist` exists in the project.
 - `ddev ci` is a convenience wrapper around the other checks, including Silverstripe YAML linting; it runs all checks, treats uninstalled tools (exit code 127) and skipped checks (exit code 125) as skipped, collects their statuses, and outputs a summary at the end.
 
+### Host-level commands
+
+These commands run on the host (not inside the web container) via `commands/host/`:
+
+| Command | Description |
+| --- | --- |
+| `ddev db-snap [name]` | Creates a ddev database snapshot and prints the restore hint. Without a name it uses `snap-<project>-YYYY-MM-DD-xxxx` (project name from `.ddev/config.yaml`, 4-hex-digit id). Snapshots are stored in `.ddev/db_snapshots/`. Subcommands: `ddev db-snap list` (list snapshots), `ddev db-snap restore <name>` (restore), `ddev db-snap <name>` (create with custom name). |
+
 ## Local development vs. CI
 
 The `ddev` commands from this add-on run **locally** in the ddev web container. GitHub Actions does not use ddev:

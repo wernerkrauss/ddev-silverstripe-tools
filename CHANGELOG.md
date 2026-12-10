@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README section "Local development vs. CI": the `ddev` commands are local-only; CI uses the reusable workflow
   `reusable-silverstripe-ci.yml` from `netwerkstatt-deploy-action` (no ddev on the runner, `php_version` is read
   from `.ddev/config.yaml`). Includes a mapping table of local commands to CI inputs (#6).
+- `ddev db-snap` host command (`commands/host/`): wraps `ddev snapshot` with timestamped names
+  `snap-<project>-YYYY-MM-DD-xxxx` (project name read from `.ddev/config.yaml`), stored in `.ddev/db_snapshots/`.
+  Subcommands: `list`, `restore <name>`, or a custom name as argument (#7).
 
 ## [0.2.5] - 2026-12-10
 

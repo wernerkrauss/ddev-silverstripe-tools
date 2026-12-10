@@ -4,6 +4,7 @@ repository: wernerkrauss/ddev-silverstripe-tools
 version: 0.1.0
 install_date: "2026-08-17T00:00:00Z"
 project_files:
+  - commands/host/db-snap
   - commands/web/backup-live
   - commands/web/build
   - commands/web/check-cache-dir
