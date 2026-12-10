@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fallback with a size-limit warning, exit `127` when no backup tool is installed remotely) and prints the file
   path. `ddev pull-live --fresh` runs it before pulling. New env var `DDEV_SILVERSTRIPE_LIVE_WEBROOT` (default
   `<DEPLOY_PATH>/current`); the shared live-server helpers live in `lib/silverstripe.sh`.
+- README section "Local development vs. CI": the `ddev` commands are local-only; CI uses the reusable workflow
+  `reusable-silverstripe-ci.yml` from `netwerkstatt-deploy-action` (no ddev on the runner, `php_version` is read
+  from `.ddev/config.yaml`). Includes a mapping table of local commands to CI inputs (#6).
 
 ## [0.2.5] - 2026-12-10
 

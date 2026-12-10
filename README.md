@@ -149,6 +149,41 @@ imports the new `.sspak`. To have backups available without a manual run, add a 
 - `ddev phpunit` without arguments exits with code 125 (skipped, after printing a notice) when no `phpunit.xml`/`phpunit.xml.dist` exists in the project.
 - `ddev ci` is a convenience wrapper around the other checks, including Silverstripe YAML linting; it runs all checks, treats uninstalled tools (exit code 127) and skipped checks (exit code 125) as skipped, collects their statuses, and outputs a summary at the end.
 
+## Local development vs. CI
+
+The `ddev` commands from this add-on run **locally** in the ddev web container. GitHub Actions does not use ddev:
+projects run the reusable CI workflow
+[`reusable-silverstripe-ci.yml`](https://github.com/wernerkrauss/netwerkstatt-deploy-action/blob/main/.github/workflows/reusable-silverstripe-ci.yml)
+from `wernerkrauss/netwerkstatt-deploy-action`, which reads only `php_version` from `.ddev/config.yaml`, sets up
+PHP on the runner, and executes the tools directly (`vendor/bin/sake db:build --flush`, `vendor/bin/phpunit`,
+`phpcs`, `phpstan`, ...):
+
+```yaml
+jobs:
+  ci:
+    uses: wernerkrauss/netwerkstatt-deploy-action/.github/workflows/reusable-silverstripe-ci.yml@v1.3.0
+    with:
+      database_image: mariadb:10.4
+      theme_directory: themes/example
+      run_phpunit: true
+      run_phpcs: true
+      run_phpstan: true
+      run_rector: true
+```
+
+| Local (ddev) | CI (reusable workflow) |
+| --- | --- |
+| `ddev ci` | the `ci` job of the reusable workflow |
+| `ddev phpunit` / `ddev ci` | `run_phpunit: true` → `sake db:build --flush` + `vendor/bin/phpunit` |
+| `ddev phpunit --flush` / `ddev ci --flush` | `db:build --flush` runs before the tests; to also flush the test cache use `SS_PHPUNIT_FLUSH=1` (SS6) or the `flush=1` CLI parameter (SS5/4) — could be added as a `phpunit_flush` input in the deploy-action repo |
+| `ddev lint` | `run_phpcs: true` |
+| `ddev stan` | `run_phpstan: true` |
+| `ddev rector --dry-run` | `run_rector: true` |
+| `ddev build` | the `sake db:build --flush` step |
+
+Exception: this add-on's own test suite (`.github/workflows/tests.yml`) does use ddev in CI via
+`ddev/github-action-add-on-test`, because it tests the add-on installation itself.
+
 ## Development
 
 ### Running the tests
