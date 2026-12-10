@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-10
+
 ### Added
 
 - `ddev flush` command: flushes the Silverstripe cache via `sake dev/build flush=1` (project-local sake first,
@@ -159,7 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add-on installation manifest `install.yaml`.
 - Documentation in `README.md`.
 
-[Unreleased]: https://github.com/wernerkrauss/ddev-silverstripe-tools/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/wernerkrauss/ddev-silverstripe-tools/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/wernerkrauss/ddev-silverstripe-tools/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/wernerkrauss/ddev-silverstripe-tools/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/wernerkrauss/ddev-silverstripe-tools/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/wernerkrauss/ddev-silverstripe-tools/compare/v0.2.2...v0.2.3
