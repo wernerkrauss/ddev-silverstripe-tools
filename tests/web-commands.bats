@@ -703,3 +703,27 @@ EOF
   assert_status 1
   assert_output_contains "COMPOSER_ARGS: validate --no-check-publish"
 }
+
+# --- drift-check --------------------------------------------------------------
+
+@test "drift-check: missing vendor/bin/drift-checker exits 127 with install hint" {
+  run_cmd_127 drift-check
+  assert_output_contains "Error: drift-checker is not installed."
+  assert_output_contains "composer require --dev atwx/drift-checker"
+}
+
+@test "drift-check: missing .gold-profile.yml exits 125 with notice" {
+  make_bin vendor/bin/drift-checker DRIFT-CHECKER
+  cd "$TESTDIR/project"
+  run -125 bash "$CMD/drift-check"
+  assert_output_contains "no .gold-profile.yml found"
+}
+
+@test "drift-check: passes arguments to vendor/bin/drift-checker" {
+  make_bin vendor/bin/drift-checker DRIFT-CHECKER
+  touch "$TESTDIR/project/.gold-profile.yml"
+  run_cmd drift-check --compact
+  assert_status 0
+  assert_output_contains "DRIFT-CHECKER ARGS: --project-dir"
+  assert_output_contains "--compact"
+}

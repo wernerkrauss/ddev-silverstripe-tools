@@ -85,6 +85,7 @@ otherwise, additional arguments are passed to the underlying tool.
 | `ddev rector [args]` | Runs the project’s `vendor/bin/rector`. Use `ddev rector --dry-run` to inspect proposed changes. |
 | `ddev jack [args]` | Runs `vendor/bin/jack` (Deprecated: Use `ddev check-outdated-dependencies` instead) or falls back to `vendor/bin/swiss-knife`. |
 | `ddev check-outdated-dependencies [args]` | Checks for outdated Composer dependencies using `rector/swiss-knife` (`vendor/bin/swiss-knife check-outdated-dependencies`). |
+| `ddev drift-check [args]` | Checks the project against the declared Gold ideal state (`atwx/drift-checker`). Requires `composer require --dev atwx/drift-checker` and a `.gold-profile.yml` in the project root. Exits `127` when the binary is missing, `125` when no `.gold-profile.yml` is present. |
 
 ### Code quality and formatting
 

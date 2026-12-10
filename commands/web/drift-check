@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#ddev-generated
+## Description: Check the project against the declared Gold ideal state (drift check)
+## Usage: drift-check [drift-checker-args]
+##   Requires a .gold-profile.yml in the project root and atwx/drift-checker as dev dependency.
+set -euo pipefail
+
+if [[ ! -x vendor/bin/drift-checker ]]; then
+  echo 'Error: drift-checker is not installed.' >&2
+  echo 'Install via: composer require --dev atwx/drift-checker (https://packagist.org/packages/atwx/drift-checker)' >&2
+  echo 'Then declare the ideal state in .gold-profile.yml in the project root.' >&2
+  exit 127
+fi
+
+if [[ ! -f .gold-profile.yml ]]; then
+  echo 'Notice: no .gold-profile.yml found in project root, skipping drift check.' >&2
+  exit 125
+fi
+
+php vendor/bin/drift-checker --project-dir "$(pwd)" "$@"

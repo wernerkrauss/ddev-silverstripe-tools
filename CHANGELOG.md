@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ddev drift-check` command: checks the project against the declared Gold ideal state via `atwx/drift-checker`.
+  Requires `atwx/drift-checker` as dev dependency (`composer require --dev atwx/drift-checker`) and a
+  `.gold-profile.yml` in the project root. Exits `127` with an install hint when the binary is missing,
+  `125` when no `.gold-profile.yml` is present.
+
 ## [0.2.6] - 2026-12-10
 
 ### Added
