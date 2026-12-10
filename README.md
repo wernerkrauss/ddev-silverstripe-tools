@@ -155,7 +155,7 @@ These commands run on the host (not inside the web container) via `commands/host
 
 | Command | Description |
 | --- | --- |
-| `ddev db-snap [name]` | Creates a ddev database snapshot and prints the restore hint. Without a name it uses `snap-<project>-YYYY-MM-DD-xxxx` (project name from `.ddev/config.yaml`, 4-hex-digit id). Snapshots are stored in `.ddev/db_snapshots/`. Subcommands: `ddev db-snap list` (list snapshots), `ddev db-snap restore <name>` (restore), `ddev db-snap <name>` (create with custom name). |
+| `ddev db-snap [name]` | Creates a ddev database snapshot and prints the restore hint. Without a name it uses `snap-<project>-YYYY-MM-DD-xxxx` (project name from `.ddev/config.yaml`, 4-hex-digit id). Snapshots are stored compressed in `.ddev/db_snapshots/`. Subcommands: `ddev db-snap <name>` (create with custom name), `ddev db-snap list` (list), `ddev db-snap restore <name>` (restore), `ddev db-snap cleanup [-y]` (delete snapshots via `ddev snapshot --cleanup`). See `ddev snapshot --help` and the official docs: [commands reference](https://docs.ddev.com/en/stable/users/usage/commands/#snapshot) and [database management](https://docs.ddev.com/en/stable/users/usage/database-management/). |
 
 ## Local development vs. CI
 

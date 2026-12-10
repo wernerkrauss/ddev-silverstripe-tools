@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #ddev-generated
-## Description: Create, list and restore ddev database snapshots (stored in .ddev/db_snapshots)
+## Description: Create, list, restore and clean up ddev database snapshots (stored in .ddev/db_snapshots)
+## See `ddev snapshot --help` and https://docs.ddev.com/en/stable/users/usage/commands/#snapshot
 ## Usage: db-snap                 create a snapshot named snap-<project>-YYYY-MM-DD-xxxx
 ##        db-snap <name>         create a snapshot with the given name
 ##        db-snap list           list snapshots
 ##        db-snap restore <name> restore a snapshot
+##        db-snap cleanup [-y]   delete snapshots (ddev snapshot --cleanup; -y skips the prompt)
 ##        db-snap --help         show this help
 set -euo pipefail
 
@@ -33,6 +35,10 @@ case "$cmd" in
       exit 1
     fi
     exec ddev snapshot restore "$name"
+    ;;
+  cleanup)
+    shift
+    exec ddev snapshot --cleanup "$@"
     ;;
   -h|--help)
     grep '^## ' "$0" | sed 's/^## //'

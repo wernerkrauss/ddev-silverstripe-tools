@@ -19,7 +19,9 @@
   detected via `composer show silverstripe/framework` + `jq`); installed to `.ddev/lib/`.
 - `commands/host/`: Bash scripts installed as DDEV host commands (run on the host, not in a container):
   - `db-snap`: Wraps `ddev snapshot` with timestamped names (`snap-<project>-YYYY-MM-DD-xxxx`, project name from
-    `.ddev/config.yaml`); subcommands `list` and `restore <name>`. Snapshots live in `.ddev/db_snapshots/`.
+    `.ddev/config.yaml`); subcommands `list`, `restore <name>`, `cleanup [-y]` (→ `ddev snapshot --cleanup`).
+    Snapshots live in `.ddev/db_snapshots/`; official docs: `ddev snapshot --help` and the
+    [commands reference](https://docs.ddev.com/en/stable/users/usage/commands/#snapshot)
 - `commands/web/`: Bash scripts installed as DDEV web commands:
   - `build`: Runs Silverstripe `sake` (`db:build --flush` for SS6, `dev/build flush` otherwise; version via `lib/silverstripe.sh`).
   - `flush`: Flushes the Silverstripe cache via `sake dev/build flush=1` (project-local sake first, global fallback, exit `127` when missing).

@@ -96,6 +96,20 @@ assert_output_contains() {
   assert_output_contains "Usage: ddev db-snap restore <name>"
 }
 
+@test "db-snap cleanup: runs ddev snapshot --cleanup" {
+  cd "$TESTDIR/project"
+  run bash "$CMD/db-snap" cleanup
+  assert_status 0
+  assert_output_contains "DDEV ARGS: snapshot --cleanup"
+}
+
+@test "db-snap cleanup -y: passes -y through to skip the confirmation prompt" {
+  cd "$TESTDIR/project"
+  run bash "$CMD/db-snap" cleanup -y
+  assert_status 0
+  assert_output_contains "DDEV ARGS: snapshot --cleanup -y"
+}
+
 @test "db-snap --help: prints usage" {
   cd "$TESTDIR/project"
   run bash "$CMD/db-snap" --help

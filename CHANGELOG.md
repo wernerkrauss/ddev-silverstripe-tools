@@ -28,7 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `.ddev/config.yaml`). Includes a mapping table of local commands to CI inputs (#6).
 - `ddev db-snap` host command (`commands/host/`): wraps `ddev snapshot` with timestamped names
   `snap-<project>-YYYY-MM-DD-xxxx` (project name read from `.ddev/config.yaml`), stored in `.ddev/db_snapshots/`.
-  Subcommands: `list`, `restore <name>`, or a custom name as argument (#7).
+  Subcommands: `list`, `restore <name>`, `cleanup [-y]` (→ `ddev snapshot --cleanup`), or a custom name as argument
+  (#7). Help and README link the official docs (`ddev snapshot --help`,
+  [commands reference](https://docs.ddev.com/en/stable/users/usage/commands/#snapshot)).
 
 ## [0.2.5] - 2026-12-10
 
