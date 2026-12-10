@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #ddev-generated
 ## Description: Pull the latest .sspak backup from the live server and import database + assets locally
-## Usage: pull-live
+## Usage: pull-live [--fresh]
+##   --fresh  create a fresh backup on the live server first (via ddev backup-live)
 ##
 ## Configuration via web_environment in the project's DDEV config:
 ##   DDEV_SILVERSTRIPE_LIVE_SSH        ssh target of the live server, e.g. deploy@live.example.com
@@ -11,28 +12,37 @@
 ##   DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH  deployment path on the live server (used for the default backup dir)
 set -euo pipefail
 
-LIVE_SSH="${DDEV_SILVERSTRIPE_LIVE_SSH:-}"
+# shellcheck disable=SC1091
+source "${BASH_SOURCE[0]%/*}/../../lib/silverstripe.sh"
+
+FRESH=0
+if [[ "${1:-}" == "--fresh" ]]; then
+  FRESH=1
+  shift
+fi
+
+LIVE_SSH="$(live_ssh_target)"
 if [[ -z "$LIVE_SSH" ]]; then
   echo 'Error: DDEV_SILVERSTRIPE_LIVE_SSH is not set (e.g. deploy@live.example.com).' >&2
   echo 'Set it via web_environment in the project DDEV config.' >&2
   exit 127
 fi
 
-BACKUP_DIR="${DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR:-}"
+BACKUP_DIR="$(live_backup_dir)"
 if [[ -z "$BACKUP_DIR" ]]; then
-  DEPLOY_PATH="${DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH:-}"
-  if [[ -n "$DEPLOY_PATH" ]]; then
-    BACKUP_DIR="$DEPLOY_PATH/sspak"
-  else
-    echo 'Error: set DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR or DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH.' >&2
-    exit 127
-  fi
+  echo 'Error: set DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR or DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH.' >&2
+  exit 127
 fi
 
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
 
+# optionally create a fresh backup on the live server first
+if [[ "$FRESH" -eq 1 ]]; then
+  /mnt/ddev_config/commands/web/backup-live
+fi
+
 # 1) ssh login and check that a backup tool is installed on the live server (prefer ssbak)
-REMOTE_TOOL="$(ssh "${SSH_OPTS[@]}" "$LIVE_SSH" 'command -v ssbak || command -v sspak' 2>/dev/null | head -n 1 || true)"
+REMOTE_TOOL="$(remote_backup_tool "$LIVE_SSH" "$(live_webroot)")"
 if [[ -z "$REMOTE_TOOL" ]]; then
   echo "Error: neither ssbak nor sspak is installed on $LIVE_SSH." >&2
   echo 'Install ssbak on the live server first: https://github.com/axllent/ssbak' >&2
@@ -45,6 +55,7 @@ echo "Live server $LIVE_SSH: using $REMOTE_TOOL"
 LATEST="$(ssh "${SSH_OPTS[@]}" "$LIVE_SSH" "ls -t '$BACKUP_DIR'/*.sspak 2>/dev/null | head -n 1" || true)"
 if [[ -z "$LATEST" ]]; then
   echo "Error: no .sspak file found in $BACKUP_DIR on $LIVE_SSH." >&2
+  echo 'Create one first, e.g. with: ddev backup-live   (or: ddev pull-live --fresh)' >&2
   exit 1
 fi
 echo "Latest backup: $LATEST"

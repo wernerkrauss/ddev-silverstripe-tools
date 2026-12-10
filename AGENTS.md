@@ -43,9 +43,14 @@
   - `sspak`: Runs or auto-installs Silverstripe's `sspak` utility.
   - `ssbak`: Runs `ssbak` (axllent/ssbak, SSPak-compatible Go binary without sspak's size limits); installs it from
     GitHub releases on first run (`SSBAK_BIN` overrides the install path, default `/usr/local/bin/ssbak`).
-  - `pull-live`: Pulls the latest `.sspak` from the live server via ssh/scp and imports db + assets locally
-    (ssbak preferred, sspak fallback). Configured via `DDEV_SILVERSTRIPE_LIVE_SSH`,
-    `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH`. Requires `ddev auth ssh` on the host.
+  - `backup-live`: Creates a fresh `.sspak` on the live server via ssh (ssbak preferred, sspak fallback with size
+    warning; exit `127` when no backup tool is installed remotely) and prints the file path.
+  - `pull-live [--fresh]`: Pulls the latest `.sspak` from the live server via ssh/scp and imports db + assets locally
+    (ssbak preferred, sspak fallback). `--fresh` runs `backup-live` first. Configured via
+    `DDEV_SILVERSTRIPE_LIVE_SSH`, `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH` /
+    `DDEV_SILVERSTRIPE_LIVE_WEBROOT` (default `<DEPLOY_PATH>/current`). Requires `ddev auth ssh` on the host.
+    Shared live-server helpers (`live_ssh_target`, `live_backup_dir`, `live_webroot`, `remote_backup_tool`) live in
+    `lib/silverstripe.sh`.
   - `stan`: Runs `vendor/bin/phpstan` using project-specific config.
   - `tinker`: Runs Silverstripe interactive shell (`ssshell`).
 - `config.netwerkstatt-tools.yaml`: DDEV configuration providing the optional `post-start` hook.
@@ -64,8 +69,9 @@
 - `DDEV_SILVERSTRIPE_THEME_PATH`: Specifies the theme directory path for Prettier formatting and frontend build commands.
 - `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR`: Set to `false` to disable the `silverstripe-cache/` check
   (`ddev check-cache-dir` exits `125`, `ddev ci` reports SKIP) and the cache-dir creation in the post-start hook.
-- `DDEV_SILVERSTRIPE_LIVE_SSH` / `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH`:
-  Configure `ddev pull-live` (live server ssh target, backup dir, deploy path for the default backup dir).
+- `DDEV_SILVERSTRIPE_LIVE_SSH` / `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH` /
+  `DDEV_SILVERSTRIPE_LIVE_WEBROOT`: Configure `ddev backup-live` / `ddev pull-live` (live server ssh target,
+  backup dir, deploy path, webroot default `<DEPLOY_PATH>/current`).
 
 ---
 

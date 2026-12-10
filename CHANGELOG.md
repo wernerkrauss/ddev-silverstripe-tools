@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Host ssh keys reach the container via `ddev auth ssh` (ssh-agent), not by mounting `~/.ssh`.
 - The `post-start` hook now creates `silverstripe-cache/` in the project root (unless
   `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false`).
+- `ddev backup-live` command: creates a fresh `.sspak` backup on the live server via ssh (ssbak preferred, sspak
+  fallback with a size-limit warning, exit `127` when no backup tool is installed remotely) and prints the file
+  path. `ddev pull-live --fresh` runs it before pulling. New env var `DDEV_SILVERSTRIPE_LIVE_WEBROOT` (default
+  `<DEPLOY_PATH>/current`); the shared live-server helpers live in `lib/silverstripe.sh`.
 
 ## [0.2.5] - 2026-12-10
 

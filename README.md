@@ -104,7 +104,8 @@ otherwise, additional arguments are passed to the underlying tool.
 | --- | --- |
 | `ddev sspak [args]` | Runs Silverstripe’s `sspak`. If it is not available globally, the command installs `silverstripe/sspak:dev-master` via Composer before running it. Note: sspak has file size limits on large archives — prefer `ddev ssbak`. |
 | `ddev ssbak [args]` | Runs [ssbak](https://github.com/axllent/ssbak) (SSPak-compatible backup/restore tool written in Go, no file size limits, supports Silverstripe 3–6). The binary is installed from the GitHub releases on first run. |
-| `ddev pull-live` | Pulls the latest `.sspak` backup from the live server and imports database + assets locally (see below). |
+| `ddev backup-live` | Creates a fresh `.sspak` backup on the live server via ssh (ssbak preferred, sspak fallback with a size-limit warning) and prints its path. Webroot defaults to `<DEPLOY_PATH>/current` (Deployer layout). |
+| `ddev pull-live [--fresh]` | Pulls the latest `.sspak` backup from the live server and imports database + assets locally (see below). With `--fresh`, a new backup is created on the live server first (`ddev backup-live`). |
 
 ### Pulling a backup from the live server
 
@@ -118,10 +119,18 @@ web_environment:
   - DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
   - DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH=/var/www/example.com   # optional if BACKUP_DIR is set
   - DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/www/example.com/sspak  # default: <DEPLOY_PATH>/sspak
+  - DDEV_SILVERSTRIPE_LIVE_WEBROOT=/var/www/example.com/current  # optional, default: <DEPLOY_PATH>/current
 ```
 
 The web container does not contain your private keys physically — run `ddev auth ssh` once on the host (valid until
 `ddev poweroff`) and ssh/scp from inside the container will use your host keys via the ddev-ssh-agent.
+
+The typical flow is `ddev pull-live --fresh`: it runs `ddev backup-live` on the server first, then copies and
+imports the new `.sspak`. To have backups available without a manual run, add a cron job on the live server, e.g.:
+
+```cron
+0 3 * * * cd /var/www/example.com/current && /usr/local/bin/ssbak save . /var/www/example.com/sspak/nightly-$(date +\%Y-\%m-\%d).sspak
+```
 
 ### Special configuration and behaviour
 

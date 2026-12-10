@@ -78,9 +78,12 @@ make_tool() {
 
 # Copies a command script and rewrites the hardcoded /mnt/ddev_config/commands/web
 # path to a stub tree: stage_cmd <name>
+# Staged at $TESTDIR/ddev-commands/web/<name> so that the relative lib source
+# path (../../lib/silverstripe.sh) resolves to $TESTDIR/lib/silverstripe.sh.
 stage_cmd() {
-  mkdir -p "$TESTDIR/ddev-commands/web" "$TESTDIR/staged"
-  sed "s|/mnt/ddev_config/commands/web|$TESTDIR/ddev-commands/web|g" "$CMD/$1" > "$TESTDIR/staged/$1"
+  mkdir -p "$TESTDIR/ddev-commands/web" "$TESTDIR/lib"
+  cp "$DIR/lib/silverstripe.sh" "$TESTDIR/lib/silverstripe.sh"
+  sed "s|/mnt/ddev_config/commands/web|$TESTDIR/ddev-commands/web|g" "$CMD/$1" > "$TESTDIR/ddev-commands/web/$1"
 }
 
 # Creates a stub for a sibling command at the rewritten ddev path: stage_sibling <name> <label>
@@ -207,7 +210,7 @@ assert_output_not_contains() {
   stage_sibling prettier PRETTIER
   mkdir -p "$TESTDIR/project/themes/mytheme"
   export DDEV_SILVERSTRIPE_THEME_PATH="themes/mytheme"
-  run_cmd "$TESTDIR/staged/lint" --standard=PSR12
+  run_cmd "$TESTDIR/ddev-commands/web/lint" --standard=PSR12
   assert_status 0
   assert_output_contains "PHPCS ARGS: --standard=PSR12"
   assert_output_contains "PRETTIER ARGS: check"
@@ -224,7 +227,7 @@ assert_output_not_contains() {
   make_bin vendor/bin/phpcbf PHPCBF
   stage_cmd fix
   stage_sibling prettier PRETTIER
-  run_cmd "$TESTDIR/staged/fix"
+  run_cmd "$TESTDIR/ddev-commands/web/fix"
   assert_status 0
   assert_output_contains "PHPCBF ARGS:"
   assert_output_contains "PRETTIER ARGS: write"
@@ -482,7 +485,7 @@ EOF
   export REMOTE_TOOL_RESULT=/usr/local/bin/ssbak
   export LATEST_RESULT=/var/backups/sspak/live-2026-12-10.sspak
   cd "$TESTDIR/project"
-  run bash "$TESTDIR/staged/pull-live"
+  run bash "$TESTDIR/ddev-commands/web/pull-live"
   assert_status 0
   assert_output_contains "Latest backup: /var/backups/sspak/live-2026-12-10.sspak"
   assert_output_contains "SSBAK ARGS: load .ddev/sspak/live-2026-12-10.sspak ."
@@ -499,9 +502,79 @@ EOF
   export REMOTE_TOOL_RESULT=/usr/bin/sspak
   export LATEST_RESULT=/var/www/example.com/sspak/site.sspak
   cd "$TESTDIR/project"
-  run env PATH="$TESTDIR/bin:$TESTDIR/cleanbin" bash "$TESTDIR/staged/pull-live"
+  run env PATH="$TESTDIR/bin:$TESTDIR/cleanbin" bash "$TESTDIR/ddev-commands/web/pull-live"
   assert_status 0
   assert_output_contains "SSPAK ARGS: load .ddev/sspak/site.sspak"
+}
+
+# --- backup-live --------------------------------------------------------------
+
+@test "backup-live: missing DDEV_SILVERSTRIPE_LIVE_SSH exits 127 with hint" {
+  run_cmd_127 backup-live
+  assert_output_contains "DDEV_SILVERSTRIPE_LIVE_SSH is not set"
+}
+
+@test "backup-live: missing backup dir and deploy path exits 127" {
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  run_cmd_127 backup-live
+  assert_output_contains "DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR or DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH"
+}
+
+@test "backup-live: missing webroot and deploy path exits 127" {
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/backups/sspak
+  run_cmd_127 backup-live
+  assert_output_contains "DDEV_SILVERSTRIPE_LIVE_WEBROOT or DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH"
+}
+
+@test "backup-live: no backup tool on the live server exits 127 with hint" {
+  make_ssh_stubs
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH=/var/www/example.com
+  export REMOTE_TOOL_RESULT=""
+  run_cmd_127 backup-live
+  assert_output_contains "neither ssbak nor sspak is installed"
+}
+
+@test "backup-live: happy path saves via ssbak in the deploy current webroot" {
+  make_ssh_stubs
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH=/var/www/example.com
+  export REMOTE_TOOL_RESULT=/usr/local/bin/ssbak
+  run_cmd backup-live
+  assert_status 0
+  assert_output_contains "using /usr/local/bin/ssbak in /var/www/example.com/current"
+  assert_output_contains "Backup created: /var/www/example.com/sspak/live-"
+  grep -q "cd '/var/www/example.com/current' && ssbak save . '/var/www/example.com/sspak/live-" "$TESTDIR/ssh.log"
+}
+
+@test "backup-live: sspak fallback warns about size limits and uses sspak save" {
+  make_ssh_stubs
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH=/var/www/example.com
+  export REMOTE_TOOL_RESULT=/usr/bin/sspak
+  run_cmd backup-live
+  assert_status 0
+  assert_output_contains "file size limits"
+  grep -q "cd '/var/www/example.com/current' && sspak save '/var/www/example.com/sspak/live-" "$TESTDIR/ssh.log"
+}
+
+@test "pull-live --fresh: runs backup-live on the server first, then pulls" {
+  make_ssh_stubs
+  stage_cmd pull-live
+  stage_sibling backup-live BACKUP_LIVE
+  make_tool ssbak SSBAK_IN_PATH
+  stage_sibling ssbak SSBAK
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/backups/sspak
+  export REMOTE_TOOL_RESULT=/usr/local/bin/ssbak
+  export LATEST_RESULT=/var/backups/sspak/live-fresh.sspak
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/ddev-commands/web/pull-live" --fresh
+  assert_status 0
+  assert_output_contains "BACKUP_LIVE ARGS:"
+  assert_output_contains "Latest backup: /var/backups/sspak/live-fresh.sspak"
+  assert_output_contains "SSBAK ARGS: load .ddev/sspak/live-fresh.sspak ."
 }
 
 # --- sspak ------------------------------------------------------------------
