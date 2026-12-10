@@ -44,7 +44,8 @@ web_environment:
   - DDEV_SILVERSTRIPE_AUTO_FRONTEND=true
 ```
 
-The hook then runs Composer installation, Silverstripe build, and optionally the frontend build after DDEV starts.
+The hook then creates `silverstripe-cache/` in the project root (unless `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false`),
+runs Composer installation, Silverstripe build, and optionally the frontend build after DDEV starts.
 When `DDEV_SILVERSTRIPE_THEME_PATH` is set to a theme directory, `yarn build` runs in that directory. If the variable
 is empty or set to `/`, the build runs in the webroot.
 Do not enable it for projects where startup should remain fast or where builds require a separate workflow.
@@ -71,6 +72,7 @@ otherwise, additional arguments are passed to the underlying tool.
 | Command | Description |
 | --- | --- |
 | `ddev build` | Builds the Silverstripe database and flushes the configuration. Silverstripe 6 uses `sake db:build --flush`; older versions use `dev/build flush`. The command prefers the project-local `vendor/bin/sake` and falls back to a globally available `sake`. The Silverstripe version is detected via the shared helper in `lib/silverstripe.sh` (see `ddev ss-version`). |
+| `ddev flush` | Flushes the Silverstripe cache without rebuilding the database (`sake dev/build flush=1`). Prefers the project-local `vendor/bin/sake`, falls back to a global `sake`; exits `127` when neither exists. |
 | `ddev ss-version` | Prints the major version of the installed `silverstripe/framework` (e.g. `6`), detected via `composer show`. Exits with code `127` when the version cannot be determined. |
 | `ddev tinker` | Opens the interactive Silverstripe shell provided by `pstaender/sshell`. The package must be installed in the project as `vendor/bin/ssshell`. |
 
@@ -100,7 +102,26 @@ otherwise, additional arguments are passed to the underlying tool.
 
 | Command | Description |
 | --- | --- |
-| `ddev sspak [args]` | Runs Silverstripe’s `sspak`. If it is not available globally, the command installs `silverstripe/sspak:dev-master` via Composer before running it. |
+| `ddev sspak [args]` | Runs Silverstripe’s `sspak`. If it is not available globally, the command installs `silverstripe/sspak:dev-master` via Composer before running it. Note: sspak has file size limits on large archives — prefer `ddev ssbak`. |
+| `ddev ssbak [args]` | Runs [ssbak](https://github.com/axllent/ssbak) (SSPak-compatible backup/restore tool written in Go, no file size limits, supports Silverstripe 3–6). The binary is installed from the GitHub releases on first run. |
+| `ddev pull-live` | Pulls the latest `.sspak` backup from the live server and imports database + assets locally (see below). |
+
+### Pulling a backup from the live server
+
+`ddev pull-live` ssh-es into the live server, checks that a backup tool is installed there (prefers `ssbak`,
+falls back to `sspak` — it complains and exits `127` when neither is present), copies the newest `.sspak` from the
+backup directory into `.ddev/sspak/`, and imports database + assets locally with `ddev ssbak` (or `ddev sspak` when
+ssbak is unavailable). Configure it per project:
+
+```yaml
+web_environment:
+  - DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  - DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH=/var/www/example.com   # optional if BACKUP_DIR is set
+  - DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/www/example.com/sspak  # default: <DEPLOY_PATH>/sspak
+```
+
+The web container does not contain your private keys physically — run `ddev auth ssh` once on the host (valid until
+`ddev poweroff`) and ssh/scp from inside the container will use your host keys via the ddev-ssh-agent.
 
 ### Special configuration and behaviour
 

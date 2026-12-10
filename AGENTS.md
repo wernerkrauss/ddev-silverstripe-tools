@@ -19,6 +19,7 @@
   detected via `composer show silverstripe/framework` + `jq`); installed to `.ddev/lib/`.
 - `commands/web/`: Bash scripts installed as DDEV web commands:
   - `build`: Runs Silverstripe `sake` (`db:build --flush` for SS6, `dev/build flush` otherwise; version via `lib/silverstripe.sh`).
+  - `flush`: Flushes the Silverstripe cache via `sake dev/build flush=1` (project-local sake first, global fallback, exit `127` when missing).
   - `check-cache-dir`: Verifies `silverstripe-cache/` exists in the project root (exit `0` = exists, `124` = missing,
     `125` = disabled via `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false`); `ddev ci` reports it as NOTICE, never FAILED.
   - `check-outdated-dependencies`: Checks for outdated dependencies via `rector/swiss-knife` (with fallback to `rector/jack breakpoint`).
@@ -40,6 +41,11 @@
   - `prettier`: Runs Prettier check/write within the configured theme path.
   - `rector`: Runs `vendor/bin/rector`.
   - `sspak`: Runs or auto-installs Silverstripe's `sspak` utility.
+  - `ssbak`: Runs `ssbak` (axllent/ssbak, SSPak-compatible Go binary without sspak's size limits); installs it from
+    GitHub releases on first run (`SSBAK_BIN` overrides the install path, default `/usr/local/bin/ssbak`).
+  - `pull-live`: Pulls the latest `.sspak` from the live server via ssh/scp and imports db + assets locally
+    (ssbak preferred, sspak fallback). Configured via `DDEV_SILVERSTRIPE_LIVE_SSH`,
+    `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH`. Requires `ddev auth ssh` on the host.
   - `stan`: Runs `vendor/bin/phpstan` using project-specific config.
   - `tinker`: Runs Silverstripe interactive shell (`ssshell`).
 - `config.netwerkstatt-tools.yaml`: DDEV configuration providing the optional `post-start` hook.
@@ -57,7 +63,9 @@
 - `DDEV_SILVERSTRIPE_AUTO_FRONTEND`: Triggers `yarn build` in the `post-start` hook if enabled.
 - `DDEV_SILVERSTRIPE_THEME_PATH`: Specifies the theme directory path for Prettier formatting and frontend build commands.
 - `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR`: Set to `false` to disable the `silverstripe-cache/` check
-  (`ddev check-cache-dir` exits `125`, `ddev ci` reports SKIP).
+  (`ddev check-cache-dir` exits `125`, `ddev ci` reports SKIP) and the cache-dir creation in the post-start hook.
+- `DDEV_SILVERSTRIPE_LIVE_SSH` / `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH`:
+  Configure `ddev pull-live` (live server ssh target, backup dir, deploy path for the default backup dir).
 
 ---
 

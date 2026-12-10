@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `ddev flush` command: flushes the Silverstripe cache via `sake dev/build flush=1` (project-local sake first,
+  global fallback, exit `127` when missing).
+- `ddev ssbak` command: runs [ssbak](https://github.com/axllent/ssbak) (SSPak-compatible Go binary without sspak's
+  file size limits, SS3–6); the binary is installed from the GitHub releases on first run.
+- `ddev pull-live` command: pulls the latest `.sspak` from the live server via ssh/scp (checks that ssbak/sspak is
+  installed on the server, exit `127` otherwise) and imports database + assets locally. Configured via
+  `DDEV_SILVERSTRIPE_LIVE_SSH`, `DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR` / `DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH`.
+  Host ssh keys reach the container via `ddev auth ssh` (ssh-agent), not by mounting `~/.ssh`.
+- The `post-start` hook now creates `silverstripe-cache/` in the project root (unless
+  `DDEV_SILVERSTRIPE_CHECK_CACHE_DIR=false`).
+
 ## [0.2.5] - 2026-12-10
 
 ### Added

@@ -46,13 +46,16 @@ health_checks() {
   assert_file_exist .ddev/commands/web/ci
   assert_file_exist .ddev/commands/web/composer-validate
   assert_file_exist .ddev/commands/web/fix
+  assert_file_exist .ddev/commands/web/flush
   assert_file_exist .ddev/commands/web/jack
   assert_file_exist .ddev/commands/web/lint
   assert_file_exist .ddev/commands/web/yaml-lint
   assert_file_exist .ddev/commands/web/phpunit
   assert_file_exist .ddev/commands/web/prettier
+  assert_file_exist .ddev/commands/web/pull-live
   assert_file_exist .ddev/commands/web/rector
   assert_file_exist .ddev/commands/web/ss-version
+  assert_file_exist .ddev/commands/web/ssbak
   assert_file_exist .ddev/commands/web/sspak
   assert_file_exist .ddev/commands/web/stan
   assert_file_exist .ddev/commands/web/tinker

@@ -47,7 +47,7 @@ EOF
   # have e.g. yamllint or sake installed globally.
   mkdir -p "$TESTDIR/cleanbin"
   local t
-  for t in bash find sort head cat; do
+  for t in bash find sort head cat basename mkdir uname dirname; do
     ln -s "$(command -v "$t")" "$TESTDIR/cleanbin/$t"
   done
 }
@@ -359,6 +359,149 @@ assert_output_not_contains() {
   run -127 env PATH="$TESTDIR/bin:$TESTDIR/cleanbin" bash "$CMD/build"
   assert_output_contains "Error: sake not found"
   assert_output_contains "composer require silverstripe/framework"
+}
+
+# --- flush ------------------------------------------------------------------
+
+@test "flush: project-local sake runs dev/build flush=1" {
+  make_bin vendor/bin/sake SAKE
+  run_cmd flush
+  assert_status 0
+  assert_output_contains "SAKE ARGS: dev/build flush=1"
+}
+
+@test "flush: falls back to globally installed sake" {
+  make_tool sake SAKE
+  run_cmd flush
+  assert_status 0
+  assert_output_contains "SAKE ARGS: dev/build flush=1"
+}
+
+@test "flush: no sake anywhere exits 127 with install hint" {
+  cd "$TESTDIR/project"
+  run -127 env PATH="$TESTDIR/bin:$TESTDIR/cleanbin" bash "$CMD/flush"
+  assert_output_contains "Error: sake not found"
+  assert_output_contains "composer require silverstripe/framework"
+}
+
+# --- ssbak ------------------------------------------------------------------
+
+@test "ssbak: runs the ssbak binary with arguments" {
+  make_tool ssbak SSBAK
+  cd "$TESTDIR/project"
+  run env SSBAK_BIN="$TESTDIR/bin/ssbak" bash "$CMD/ssbak" load backup.sspak .
+  assert_status 0
+  assert_output_contains "SSBAK ARGS: load backup.sspak ."
+}
+
+@test "ssbak: missing binary is installed from GitHub releases, then run" {
+  # stub curl (drains the tarball) and tar (creates the binary in the -C dir)
+  cat > "$TESTDIR/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+cat > /dev/null
+EOF
+  cat > "$TESTDIR/bin/tar" <<'EOF'
+#!/usr/bin/env bash
+cat > /dev/null
+dir=""
+while [[ $# -gt 0 ]]; do
+  if [[ "$1" == "-C" ]]; then dir="$2"; shift 2; continue; fi
+  shift
+done
+mkdir -p "$dir"
+printf '#!/usr/bin/env bash\necho "SSBAK ARGS: $*"\n' > "$dir/ssbak"
+chmod +x "$dir/ssbak"
+EOF
+  chmod +x "$TESTDIR/bin/curl" "$TESTDIR/bin/tar"
+  cd "$TESTDIR/project"
+  run env SSBAK_BIN="$TESTDIR/home/bin/ssbak" bash "$CMD/ssbak" save . backup.sspak
+  assert_status 0
+  assert_output_contains "Installing ssbak from GitHub releases"
+  assert_output_contains "SSBAK ARGS: save . backup.sspak"
+}
+
+# --- pull-live --------------------------------------------------------------
+
+# ssh/scp stubs: REMOTE_TOOL_RESULT answers the tool check, LATEST_RESULT the ls -t
+make_ssh_stubs() {
+  cat > "$TESTDIR/bin/ssh" <<EOF
+#!/usr/bin/env bash
+echo "SSH_CALL: \$*" >> "$TESTDIR/ssh.log"
+if [[ "\$*" == *"command -v ssbak"* ]]; then printf '%s\n' "\${REMOTE_TOOL_RESULT:-}"; fi
+if [[ "\$*" == *"ls -t"* ]]; then printf '%s\n' "\${LATEST_RESULT:-}"; fi
+EOF
+  cat > "$TESTDIR/bin/scp" <<EOF
+#!/usr/bin/env bash
+echo "SCP_CALL: \$*" >> "$TESTDIR/scp.log"
+dest="\${@: -1}"
+mkdir -p "\$(dirname "\$dest")"
+echo fake-sspak > "\$dest"
+EOF
+  chmod +x "$TESTDIR/bin/ssh" "$TESTDIR/bin/scp"
+}
+
+@test "pull-live: missing DDEV_SILVERSTRIPE_LIVE_SSH exits 127 with hint" {
+  run_cmd_127 pull-live
+  assert_output_contains "DDEV_SILVERSTRIPE_LIVE_SSH is not set"
+}
+
+@test "pull-live: missing backup dir and deploy path exits 127" {
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  run_cmd_127 pull-live
+  assert_output_contains "DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR or DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH"
+}
+
+@test "pull-live: no backup tool on the live server exits 127 with hint" {
+  make_ssh_stubs
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/backups/sspak
+  export REMOTE_TOOL_RESULT=""
+  run_cmd_127 pull-live
+  assert_output_contains "neither ssbak nor sspak is installed"
+  assert_output_contains "github.com/axllent/ssbak"
+}
+
+@test "pull-live: no .sspak file on the live server exits 1" {
+  make_ssh_stubs
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/backups/sspak
+  export REMOTE_TOOL_RESULT=/usr/local/bin/ssbak
+  export LATEST_RESULT=""
+  run_cmd pull-live
+  assert_status 1
+  assert_output_contains "no .sspak file found in /var/backups/sspak"
+}
+
+@test "pull-live: happy path copies the latest sspak and imports it with ssbak" {
+  make_ssh_stubs
+  stage_cmd pull-live
+  stage_sibling ssbak SSBAK
+  make_tool ssbak SSBAK_IN_PATH
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_BACKUP_DIR=/var/backups/sspak
+  export REMOTE_TOOL_RESULT=/usr/local/bin/ssbak
+  export LATEST_RESULT=/var/backups/sspak/live-2026-12-10.sspak
+  cd "$TESTDIR/project"
+  run bash "$TESTDIR/staged/pull-live"
+  assert_status 0
+  assert_output_contains "Latest backup: /var/backups/sspak/live-2026-12-10.sspak"
+  assert_output_contains "SSBAK ARGS: load .ddev/sspak/live-2026-12-10.sspak ."
+  assert_output_contains "Imported /var/backups/sspak/live-2026-12-10.sspak"
+  grep -q "SCP_CALL:.*deploy@live.example.com:/var/backups/sspak/live-2026-12-10.sspak .ddev/sspak/live-2026-12-10.sspak" "$TESTDIR/scp.log"
+}
+
+@test "pull-live: falls back to ddev sspak when ssbak is not available locally" {
+  make_ssh_stubs
+  stage_cmd pull-live
+  stage_sibling sspak SSPAK
+  export DDEV_SILVERSTRIPE_LIVE_SSH=deploy@live.example.com
+  export DDEV_SILVERSTRIPE_LIVE_DEPLOY_PATH=/var/www/example.com
+  export REMOTE_TOOL_RESULT=/usr/bin/sspak
+  export LATEST_RESULT=/var/www/example.com/sspak/site.sspak
+  cd "$TESTDIR/project"
+  run env PATH="$TESTDIR/bin:$TESTDIR/cleanbin" bash "$TESTDIR/staged/pull-live"
+  assert_status 0
+  assert_output_contains "SSPAK ARGS: load .ddev/sspak/site.sspak"
 }
 
 # --- sspak ------------------------------------------------------------------
